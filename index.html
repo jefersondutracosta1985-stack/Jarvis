@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JARVIS - Protocolo Ativo</title>
+    <style>
+        body {
+            background: linear-gradient(135deg, #1f1c2c, #928DAB);
+            background-size: 400% 400%;
+            animation: gradient 15s ease infinite;
+            color: #00d4ff;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        @keyframes gradient {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        .reactor-container {
+            position: relative;
+            width: 200px;
+            height: 200px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(0,212,255,0.1) 0%, rgba(0,0,0,1) 70%);
+            margin-bottom: 30px;
+        }
+
+        .ring {
+            position: absolute;
+            border-radius: 50%;
+            border: 2px solid #00d4ff;
+            box-shadow: 0 0 15px #00d4ff;
+        }
+
+        .ring-1 { width: 160px; height: 160px; animation: rotate 4s linear infinite; border-style: dashed; }
+        .ring-2 { width: 130px; height: 130px; animation: rotate 2s linear reverse infinite; opacity: 0.5; }
+        
+        .core {
+            width: 80px;
+            height: 80px;
+            background: #00d4ff;
+            border-radius: 50%;
+            box-shadow: 0 0 40px #00d4ff;
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+
+        @keyframes rotate { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        @keyframes pulse { 0%, 100% { transform: scale(1); opacity: 0.8; } 50% { transform: scale(1.1); opacity: 1; } }
+
+        #status {
+            font-size: 16px;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 4px;
+            margin-bottom: 15px;
+            text-shadow: 0 0 10px #00d4ff;
+            transition: all 0.3s ease;
+        }
+
+        #console {
+            width: 85%;
+            height: 120px;
+            background: rgba(0, 30, 50, 0.7);
+            border-left: 3px solid #00d4ff;
+            padding: 15px;
+            font-family: 'Consolas', monospace;
+            font-size: 12px;
+            overflow-y: auto;
+            color: #8beaff;
+        }
+
+        .btn-activate {
+            margin-top: 25px;
+            background: #00d4ff;
+            border: none;
+            color: #000;
+            padding: 15px 40px;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            border-radius: 5px;
+            box-shadow: 0 0 20px rgba(0, 212, 255, 0.5);
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+        }
+
+        .btn-activate:hover {
+            background: rgba(0, 212, 255, 0.8);
+        }
+
+        .listening {
+            color: #ff3e3e !important;
+            text-shadow: 0 0 10px #ff3e3e !important;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="reactor-container">
+        <div class="ring ring-1"></div>
+        <div class="ring ring-2"></div>
+        <div class="core" id="visual-core"></div>
+    </div>
+
+    <div id="status">SISTEMA OFFLINE</div>
+    
+    <div id="console">
+        > JARVIS OS v4.0.2...<br>
+        > Aguardando permissão de interface...
+    </div>
+
+    <button class="btn-activate" id="btnMain" onclick="toggleJarvis()">INICIAR PROTOCOLO</button>
+
+    <script>
+        const statusEl = document.getElementById('status');
+        const consoleEl = document.getElementById('console');
+        const coreEl = document.getElementById('visual-core');
+        const btn = document.getElementById('btnMain');
+
+        let ativo = false;
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+        if (!SpeechRecognition) {
+            log("ERRO: Navegador não suporta voz. Use o Chrome ou atualize o WebView.");
+        }
+
+        const reconhecimento = SpeechRecognition ? new SpeechRecognition() : null;
+
+        if (reconhecimento) {
+            reconhecimento.lang = 'pt-BR';
+            reconhecimento.continuous = false; 
+
+            reconhecimento.onstart = () => {
+                statusEl.innerText = "JARVIS: OUVINDO...";
+                statusEl.classList.add('listening');
+                coreEl.style.backgroundColor = "#ff3e3e";
+                coreEl.style.boxShadow = "0 0 40px #ff3e3e";
+            };
+
+            reconhecimento.onresult = (event) => {
+                const texto = event.results[0][0].transcript.toLowerCase();
+                log("VOCÊ: " + texto);
+                processarComando(texto);
+            };
+
+            reconhecimento.onerror = (event) => {
+                log("ERRO DE CONEXÃO: " + event.error);
+                resetInterface();
+            };
+
+            reconhecimento.onend = () => {
+                resetInterface();
+            };
+        }
+
+        function log(msg) {
+            consoleEl.innerHTML += `<br>> ${msg}`;
+            consoleEl.scrollTop = consoleEl.scrollHeight;
+        }
+
+        function resetInterface() {
+            statusEl.innerText = "SISTEMA ONLINE";
+            statusEl.classList.remove('listening');
+            coreEl.style.backgroundColor = "#00d4ff";
+            coreEl.style.boxShadow = "0 0 40px #00d4ff";
+        }
+
+        function falar(texto) {
+            const fala = new SpeechSynthesisUtterance(texto);
+            fala.lang = 'pt-BR';
+            fala.rate = 1.1;
+            window.speechSynthesis.speak(fala);
+            log("JARVIS: " + texto);
+        }
+
+        function toggleJarvis() {
+            if (!ativo) {
+                ativo = true;
+                btn.innerText = "FALAR COM JARVIS";
+                falar("Sistemas inicializados. Estou à sua disposição.");
+                statusEl.innerText = "SISTEMA ONLINE";
+            } else {
+                try {
+                    reconhecimento.start();
+                } catch (e) {
+                    log("Aguardando finalização do processo anterior...");
+                }
+            }
+        }
+
+        function processarComando(cmd) {
+            if (cmd.includes('autorização') || cmd.includes('acesso')) {
+                falar("Acesso concedido. Protocolo Mark 7 liberado.");
+            } else if (cmd.includes('quem é você')) {
+                falar("Eu sou o Jarvis, seu assistente virtual de inteligência artificial.");
+            } else if (cmd.includes('luzes') || cmd.includes('iluminação')) {
+                falar("Ajustando brilho da interface para modo de combate.");
+                document.body.style.backgroundColor = "#050505";
+            } else {
+                falar("Comando recebido, mas não há ação programada para isso, senhor.");
+            }
+        }
+    </script>
+</body>
+</html>
